@@ -62,7 +62,7 @@ int *processinpf(char *fname, int *m, int *n)
 
     while( (c=fgetc(fp)) != EOF) {
         /*  take care of  */
-        if( (c== '\n') | (c == ' ')) {
+        if( (c== '\n') | (c == ' ') | (c == '#')) {
             if( inword==1) { /* we end a word */
                 wa->wln[couw]=couc;
                 bufword[couc++]='\0';
@@ -80,10 +80,14 @@ int *processinpf(char *fname, int *m, int *n)
                 couc=0;
                 couw++;
             }
-            if(c=='#') {
-                while( (c=fgetc(fp)) != '\n') ;
-                continue;
-            } else if(c=='\n') {
+            if(c=='#') { /* comment: skip to the end of the line */
+                while( ((c=fgetc(fp)) != '\n') && (c != EOF) ) ;
+                if(couw != oldcouw)
+                    c='\n'; /* there were words before the comment, so this still counts as a line */
+                else
+                    c=' '; /* comment only: as if the line was not there */
+            }
+            if(c=='\n') {
                 if(wa->numl == wa->lbuf-1) {
                     wa->lbuf += WBUF;
                     wa->wpla=realloc(wa->wpla, wa->lbuf*sizeof(size_t));
