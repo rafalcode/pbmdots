@@ -61,7 +61,8 @@ Detected points can include spurious ones (axis or label remnants), which wreck 
 
 ## Known problems
 
-- `genrd2`/`genrd3` do not validate the header: files without one, such as `fixed*.pbm` (eye-readable dumps, not real PBMs), make them read and write out of bounds.
+- `postpromat()` in `genrd2`/`genrd3` does not clip the blanking rectangle, so an image smaller than `BLANKBLOCKX` x `BLANKBLOCKY` goes out of bounds.
+- `genrd2`/`genrd3` check the header (P1, dimensions, pixel count) and exit 1 with a message on stderr; the other PBM readers do not. `fixed*.pbm` are eye-readable dumps, not real PBMs, and are rejected.
 - The PBM parsers require `P1` on line 1 and `width height` on line 2. A `#` comment line makes `genrd2` exit with an error, despite the source comment saying comments are ignored.
 
 ## Git
