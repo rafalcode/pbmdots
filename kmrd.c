@@ -6,6 +6,8 @@
  * That way very short steps, where horizontals are only a few pixels long, can also be read.
  * The censoring dots spoil the right edge: they are located first, and the rows they spoil are ignored.
  * If a level is hidden by a dot, then the centre of the dot gives it, as dots are placed on the curve.
+ * Censoring can also be shown with ticks: vertical bars (or plus signs) crossing the curve, or bars standing on it.
+ * Which of the two is found out from the image. Ticks are looked for along the horizontals, see findticks().
  *
  * Assumptions: black axes with ticks outside them, y going from 0 to 1, x starting at 0,
  * each arm having its own colour, and no gridlines. */
@@ -54,6 +56,19 @@ typedef struct /* img_t */
     unsigned char *dk; /* darkness */
     unsigned char *on; /* is it part of the curve? */
 } img_t;
+
+typedef struct /* mark_t: shape of the censoring marks */
+{
+    char kind; /* 'd' dots, 't' ticks, '-' none */
+    float R; /* half width: radius for the dots, half of the thickness for ticks */
+    float up, dn; /* ticks: how much they stick out above and below the line */
+} mark_t;
+
+typedef struct /* seg_t: a horizontal piece of the curve */
+{
+    int x0, x1;
+    float y;
+} seg_t;
 
 typedef struct /* axes_t: pixel positions of the first and last ticks */
 {
@@ -470,20 +485,190 @@ ptc_t *finddots(img_t *im, float thk, float *rad)
     return all;
 }
 
-/* Right edge of the curve on row i, or -1 if there is none, or if it is spoiled by a dot or by the other arm */
-float rightedge(img_t *im, int i, ptc_t *dots, float R)
+/* Horizontal pieces of the curve. Clean columns, with nothing but the line in them, are the starting points, and
+ * from there the line is followed to both sides. Too short ones are left out as they could be part of a corner */
+seg_t *segments(img_t *im, float thk, int *ns)
+{
+    int i, j, k, m, c, n=0, bf=GBUF, w=im->w, x0, x1;
+    float a, b, y;
+    seg_t *sg=malloc(bf*sizeof(seg_t));
+    for(j=1;j<w-1;++j)
+        for(i=1;i<im->h-1;i=k+1) {
+            for(; i<im->h-1 && !im->on[i*w+j]; ++i) ;
+            for(k=i; k<im->h-1 && im->on[k*w+j]; ++k) ;
+            if(k==i || fabs(k-i-thk)>L_MIN(2, .5*thk))
+                continue;
+            a=i-(im->cov[i*w+j]-.5)/(im->cov[i*w+j]-im->cov[(i-1)*w+j]+1e-6);
+            b=k-1+(im->cov[(k-1)*w+j]-.5)/(im->cov[(k-1)*w+j]-im->cov[k*w+j]+1e-6);
+            y=(a+b)/2;
+            c=(int)(y+.5);
+            for(m=0; m<n; ++m)
+                if(j>=sg[m].x0 && j<=sg[m].x1 && fabs(y-sg[m].y)<1.5)
+                    break;
+            if(m<n)
+                continue;
+            for(x0=j; x0>0 && im->on[c*w+x0-1]; --x0) ;
+            for(x1=j; x1<w-1 && im->on[c*w+x1+1]; ++x1) ;
+            if(x1-x0+1 < 2*thk+1)
+                continue;
+            CONDREALLOC(n, bf, GBUF, sg, seg_t);
+            sg[n].x0=x0;
+            sg[n].x1=x1;
+            sg[n++].y=y;
+        }
+    *ns=n;
+    return sg;
+}
+
+/* how far does the curve go up (dir -1) or down (dir 1) from the edge of the horizontal line at y, on column x */
+float reach(img_t *im, int x, float y, float thk, int dir)
+{
+    int i, w=im->w;
+    float a, b;
+    for(i=(int)(y+.5); i>0 && i<im->h-1 && im->on[i*w+x]; i+=dir) ;
+    a=im->cov[(i-dir)*w+x];
+    b=im->cov[i*w+x];
+    return fabs(i-dir-y)+(a-.5)/(a-b+1e-6)-thk/2;
+}
+
+/* left and right edges of the bar, on row i, around columns x0 to x1 */
+void baredges(img_t *im, int i, int x0, int x1, float *l, float *r)
+{
+    float *c=im->cov+i*im->w;
+    while(x0>1 && im->on[i*im->w+x0-1] && x1-x0<im->w/4) x0--;
+    while(x1<im->w-2 && im->on[i*im->w+x1+1] && x1-x0<im->w/4) x1++;
+    *l=x0-(c[x0]-.5)/(c[x0]-c[x0-1]+1e-6);
+    *r=x1+(c[x1]-.5)/(c[x1]-c[x1+1]+1e-6);
+}
+
+/* Censoring ticks. A corner of the curve sticks out of a horizontal either up (left end) or down (right end), while a
+ * tick does both, and all of them have the same length. For ticks standing on the line, only up.
+ * One of the ends of a tick can be lost in a vertical, but not both.
+ * Returns NULL if the marks are not ticks. */
+ptc_t *findticks(img_t *im, float thk, mark_t *mk)
+{
+    int i, j, k, m, ns, nb=0, nu=0, nwide=0, z=(int)(thk+2);
+    float mn=L_MAX(1.5, .5*thk), up, dn, l, r;
+    seg_t *sg=segments(im, thk, &ns);
+    int mx=im->w+1;
+    float *vb=malloc(3*mx*sizeof(float)), *vu=malloc(2*mx*sizeof(float));
+
+    /* first the shape, from the ones which are away from the ends of the horizontals */
+    for(i=0;i<ns;++i)
+        for(j=sg[i].x0+z; j<=sg[i].x1-z; j=k+1) {
+            k=j;
+            if(reach(im, j, sg[i].y, thk, -1)<mn)
+                continue;
+            while(k+1<=sg[i].x1-z && reach(im, k+1, sg[i].y, thk, -1)>=mn)
+                k++;
+            if(k-j+1>2.2*thk+1) {
+                nwide++;
+                continue;
+            }
+            m=(j+k)/2;
+            up=reach(im, m, sg[i].y, thk, -1);
+            dn=reach(im, m, sg[i].y, thk, 1);
+            if(j==sg[i].x0+z || k==sg[i].x1-z || nb>=mx || nu>=mx)
+                continue;
+            if(dn>=mn) {
+                baredges(im, (int)(sg[i].y-thk/2-up/2+.5), m, m, &l, &r);
+                vb[nb]=up;
+                vb[mx+nb]=dn;
+                vb[2*mx+nb++]=r-l;
+            } else {
+                baredges(im, (int)(sg[i].y-thk/2-up/2+.5), m, m, &l, &r);
+                vu[nu]=up;
+                vu[mx+nu++]=r-l;
+            }
+        }
+    mk->kind='-';
+    ptc_t *t=NULL;
+    if(nb+nu>0 && 3*(nb+nu)>=nwide) {
+        mk->kind='t';
+        if(nb>=nu) {
+            mk->up=median(vb, nb);
+            mk->dn=median(vb+mx, nb);
+            mk->R=median(vb+2*mx, nb)/2;
+        } else {
+            mk->up=median(vu, nu);
+            mk->dn=0;
+            mk->R=median(vu+mx, nu)/2;
+        }
+        t=crea_ptc();
+    }
+    free(vb);
+    free(vu);
+    if(t==NULL) {
+        free(sg);
+        return NULL;
+    }
+
+    /* now all of them */
+    float tu=L_MAX(1.5, .15*mk->up), td=L_MAX(1.5, .15*mk->dn), wid=2*mk->R;
+    for(i=0;i<ns;++i) {
+        int st=-1, free_up=0, hit;
+        for(j=sg[i].x0; j<=sg[i].x1+1; ++j) {
+            hit=0;
+            if(j<=sg[i].x1) {
+                up=reach(im, j, sg[i].y, thk, -1);
+                dn=reach(im, j, sg[i].y, thk, 1);
+                int fu=fabs(up-mk->up)<=tu, fd=fabs(dn-mk->dn)<=td;
+                if(mk->dn>0)
+                    hit=(fu && dn>=mk->dn-td) || (fd && up>=mk->up-tu);
+                else
+                    hit= fu && j>=sg[i].x0+z-1; /* the left end always goes up */
+                if(hit && st<0) {
+                    st=j;
+                    free_up=0;
+                }
+                if(hit)
+                    free_up+=fu;
+            }
+            if(hit || st<0)
+                continue;
+            /* bar from st to j-1. Measured on the side which is not in a vertical */
+            int row= (2*free_up>=j-st)? (int)(sg[i].y-thk/2-.6*mk->up+.5) : (int)(sg[i].y+thk/2+.6*mk->dn+.5);
+            baredges(im, row, (st+j-1)/2, (st+j-1)/2, &l, &r);
+            if(l<st-2 || r>j+1) { /* something else is touching it there */
+                l=st-.5;
+                r=j-.5;
+            }
+            st=-1;
+            if(r-l<.6*wid)
+                continue;
+            /* wider than one: several which overlap. The outer ones are certain */
+            m= (r-l<1.3*wid)? 1 : L_MAX(2, (int)ceil((r-l)/wid-.3));
+            for(k=0;k<m;++k)
+                add_ptc(t, (m==1)? (l+r)/2 : l+mk->R+k*(r-l-wid)/(m-1), sg[i].y);
+        }
+    }
+    free(sg);
+    qsort(t->p, t->sz, sizeof(pt_t), cmppt);
+    return t;
+}
+
+/* Is pixel i,j part of a mark, or next to it? */
+int inmark(int i, int j, pt_t p, mark_t *mk, float thk)
+{
+    float dx=fabs(j-p.x), dy=i-p.y;
+    if(mk->kind=='d')
+        return dx*dx+dy*dy<=(mk->R+2)*(mk->R+2);
+    if(fabs(dy)<=thk/2+1.5) /* if it's a plus sign, then the line gets longer */
+        return dx<=L_MAX(mk->up, mk->dn)+thk/2+2;
+    return dx<=mk->R+1.5 && dy>=-mk->up-thk/2-1.5 && dy<=(mk->dn>0? mk->dn+thk/2+1.5 : 0);
+}
+
+/* Right edge of the curve on row i, or -1 if there is none, or if it is spoiled by a mark or by the other arm */
+float rightedge(img_t *im, int i, ptc_t *dots, mark_t *mk, float thk)
 {
     int j, k, w=im->w;
-    float dx, dy, a, b;
+    float a, b;
     for(j=w-4; j>=0 && !im->on[i*w+j]; --j) ;
     if(j<0)
         return -1;
-    for(k=0;k<dots->sz;++k) {
-        dx=j-dots->p[k].x;
-        dy=i-dots->p[k].y;
-        if(dx*dx+dy*dy<=(R+2)*(R+2))
+    for(k=0;k<dots->sz;++k)
+        if(inmark(i, j, dots->p[k], mk, thk))
             return -1;
-    }
     if(im->ink[i*w+j+3]>.5)
         return -1;
     a=im->cov[i*w+j];
@@ -491,13 +676,13 @@ float rightedge(img_t *im, int i, ptc_t *dots, float R)
     return j+(a-.5)/(a-b+1e-6);
 }
 
-plat_t *plateaus(img_t *im, ptc_t *dots, float R, float thk, int *np)
+plat_t *plateaus(img_t *im, ptc_t *dots, mark_t *mk, float thk, int *np)
 {
     int i, j, k, n=0, bf=GBUF, mnrows=L_MAX(3, .4*thk);
     plat_t *pl=malloc(bf*sizeof(plat_t));
     float *re=malloc(im->h*sizeof(float)), *v=malloc(im->h*sizeof(float));
     for(i=0;i<im->h;++i)
-        re[i]=rightedge(im, i, dots, R);
+        re[i]=rightedge(im, i, dots, mk, thk);
     for(i=0;i<im->h;i=j) {
         j=i+1;
         if(re[i]<0)
@@ -521,6 +706,9 @@ plat_t *plateaus(img_t *im, ptc_t *dots, float R, float thk, int *np)
         pl[n].y1=j-1;
         pl[n++].x=x;
     }
+    /* if the last one is only as tall as the line, then it's not a drop but the end of the curve */
+    if(n>1 && pl[n-1].y1-pl[n-1].y0+1<=thk+1.5)
+        n--;
     free(re);
     free(v);
     *np=n;
@@ -670,15 +858,21 @@ int main(int argc, char *argv[])
     img_t *im=readimg(argv[1], r, g, b);
     axes_t ax=findaxes(im);
     setcurve(im, ax);
-    float thk=thickness(im), R;
-    ptc_t *dots=finddots(im, thk, &R);
-    plat_t *pl=plateaus(im, dots, R, thk, &np);
+    float thk=thickness(im);
+    mark_t mk={0};
+    ptc_t *dots=findticks(im, thk, &mk);
+    if(dots==NULL) {
+        dots=finddots(im, thk, &mk.R);
+        if(dots->sz)
+            mk.kind='d';
+    }
+    plat_t *pl=plateaus(im, dots, &mk, thk, &np);
 
     out_t *o=malloc((np+2*dots->sz)*sizeof(out_t));
     char *how=malloc(np+1);
     for(k=0;k<np;++k) {
         o[n].x=pl[k].x-thk/2;
-        o[n].y=findlevel(im, ax, pl, np, k, thk, dots, R, how+k);
+        o[n].y=findlevel(im, ax, pl, np, k, thk, dots, mk.R, how+k);
         o[n++].cens=0;
         if(how[k]=='?')
             fprintf(stderr, "Warning: level after the drop at %.2f is hidden (rows %i to %i), the middle was taken.\n",
@@ -689,7 +883,12 @@ int main(int argc, char *argv[])
 
     n=addlevels(o, np, ax, dots, thk, &nsplit);
     qsort(o, n, sizeof(out_t), cmpout);
-    fprintf(stderr, "line thickness %.2f, %i dots of radius %.2f, %i drops (%i split by a dot)\n", thk, dots->sz, R, np+nsplit, nsplit);
+    fprintf(stderr, "line thickness %.2f, ", thk);
+    if(mk.kind=='t')
+        fprintf(stderr, "%i ticks going %.1f up and %.1f down", dots->sz, mk.up, mk.dn);
+    else
+        fprintf(stderr, "%i dots of radius %.2f", dots->sz, mk.R);
+    fprintf(stderr, ", %i drops (%i split by a mark)\n", np+nsplit, nsplit);
 
     printf("# width=%i height=%i\n", im->w, im->h);
     printf("type,time,surv\n");

@@ -41,7 +41,7 @@ So, the postporcessing R script should take care of that.
 Three programs, used one after the other:
 
 * `kmrd` (C, leptonica) reads one arm of the plot from the colour image, no pbm needed. It outputs the drops and the
-censoring dots, already in the units of the axes.
+censoring marks, already in the units of the axes.
 * `kmipd.R` rebuilds the patients (time and status) from that, using the number of patients, the number of events
 and the at-risk table, which you type in from the figure.
 * `kmcmp.R` compares two arms: medians, survival at given times, hazard ratio and a plot. So you can check against the paper.
@@ -68,5 +68,6 @@ Limits:
 
 * each arm needs its own colour, the axes must be black with the ticks outside, survival goes from 0 to 1,
 time starts at 0, and there should be no gridlines.
-* censoring must be shown as dots. Tick marks are not handled.
+* censoring can be shown as dots, ticks crossing the curve, plus signs, or ticks standing on it: `kmrd` finds out which.
+Marks right on top of a vertical, or covered by the other arm, can be missed. Ticks were only tested on simulated plots.
 * several censored patients can be under the same dot. How they are shared out is a best fit, not a reading.

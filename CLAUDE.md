@@ -59,10 +59,10 @@ Rscript kmcmp.R arm1_ipd.csv arm2_ipd.csv 6,12,18,24 out.png # medians, survival
 ```
 
 - `kmrd.c` works on the colour image, not on a pbm, and outputs `type,time,surv` in axis units, already calibrated from the ticks. Rows are in curve order, which `kmipd.R` relies on.
-- Principle: the curve never goes up, so the rightmost curve pixel of each row gives the time of the next drop, and the rows where that edge jumps are the survival levels. Rows spoiled by censoring dots are skipped; the dots are fitted as discs, and a dot's centre gives the level it hides.
+- Principle: the curve never goes up, so the rightmost curve pixel of each row gives the time of the next drop, and the rows where that edge jumps are the survival levels. Rows spoiled by censoring marks are skipped. `findticks()` runs first and decides from the image whether the marks are ticks (`|`, `+`, or standing on the line); if not, `finddots()` fits discs, and a dot's centre gives the level it hides.
 - It assumes black axes with outside ticks, y from 0 to 1, x starting at 0, a distinct colour per arm and no gridlines. `KMDBG=1` prints how each level was found.
 - `kmipd.R` finds whole numbers of events and censored patients by dynamic programming, constrained to the given N and event count. The individual times are the read ones, but how censored patients are shared among dots is a best fit, not a reading.
-- Check on `pancan_km.png` (untracked, like all png): hazard ratio 0.55 (0.37-0.82), published 0.53 (0.35-0.82).
+- Check on `pancan_km.png` (untracked, like all png): hazard ratio 0.55 (0.37-0.82), published 0.53 (0.35-0.82). Its marks are dots; ticks were only checked on simulated plots with known truth (about 95% of drops and 83-97% of marks found on 2400x1600 images). Ticks standing on the line are the hardest, as they look like the vertical when next to it.
 
 ## How the detectors work
 
