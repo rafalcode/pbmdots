@@ -66,4 +66,4 @@ Detected points can include spurious ones (axis or label remnants), which wreck 
 
 ## Git
 
-`.gitignore` covers `*.png`, `*.csv`, `*.txt`, `*.t` and some binaries, though several such files were committed earlier and remain tracked (including the binaries `genrd2`, `genrd3` and `prd`, which rebuilding will modify). New sample data of these types needs `git add -f`.
+`.gitignore` covers the compiled programs plus `*.png`, `*.csv`, `*.txt` and `*.t`, though several data files of those types were committed earlier and remain tracked. New sample data of these types needs `git add -f`.
