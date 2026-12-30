@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Purpose
 
-Recover the data behind published graphs: find the pixel coordinates of dots in a scatter plot image, then re-plot and analyse them in R. Reverse engineering Kaplan-Meier step curves is a longer-term ambition; nothing implements it yet.
+Recover the data behind published graphs: find the pixel coordinates of dots in a scatter plot image, then re-plot and analyse them in R. Kaplan-Meier curves are handled by a separate route (`kmrd`, see below).
 
 ## Build
 
@@ -12,9 +12,9 @@ Plain Makefile, one standalone `.c` file per program (no shared headers or libra
 
 ```sh
 make genrd2        # no dependencies
-make dot0          # needs leptonica
+make dot0          # needs leptonica (also kmrd)
 make lmrd          # needs cairo (also line, lin2)
-make clean         # does not remove dot0, which is missing from EXECUTABLES
+make clean         # removes all the compiled programs
 ```
 
 `matread.c`, `genread.c` and `onecoo.c` have no make target; `genread.c` includes a `genread.h` that is not in the repo.
@@ -49,6 +49,20 @@ This is the easiest thing to get wrong, as each program differs:
 - `ggpb2.R`, `ggpb3.R` and `dec_cor.R` do not flip. The local `dot0r7.csv` read by the first two already has y flipped, so it is not raw output of the current `dot0`.
 
 Detected points can include spurious ones (axis or label remnants), which wreck `cor()`; these have been removed by hand (see `wtfcor.txt`, untracked).
+
+## Kaplan-Meier curves
+
+```sh
+./kmrd plot.png 50 5276B5 > arm1.csv      # one arm: value at the last x tick, colour of the arm (RRGGBB)
+Rscript kmipd.R arm1.csv 92 60 2 92,69,50,... arm1_ipd.csv   # N, events, at-risk table spacing and numbers
+Rscript kmcmp.R arm1_ipd.csv arm2_ipd.csv 6,12,18,24 out.png # medians, survival, hazard ratio, to check against the paper
+```
+
+- `kmrd.c` works on the colour image, not on a pbm, and outputs `type,time,surv` in axis units, already calibrated from the ticks. Rows are in curve order, which `kmipd.R` relies on.
+- Principle: the curve never goes up, so the rightmost curve pixel of each row gives the time of the next drop, and the rows where that edge jumps are the survival levels. Rows spoiled by censoring dots are skipped; the dots are fitted as discs, and a dot's centre gives the level it hides.
+- It assumes black axes with outside ticks, y from 0 to 1, x starting at 0, a distinct colour per arm and no gridlines. `KMDBG=1` prints how each level was found.
+- `kmipd.R` finds whole numbers of events and censored patients by dynamic programming, constrained to the given N and event count. The individual times are the read ones, but how censored patients are shared among dots is a best fit, not a reading.
+- Check on `pancan_km.png` (untracked, like all png): hazard ratio 0.55 (0.37-0.82), published 0.53 (0.35-0.82).
 
 ## How the detectors work
 

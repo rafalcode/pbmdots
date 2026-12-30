@@ -8,7 +8,7 @@ BZLIBS=-lbz2
 
 # looking for uov? chekc the juegoca repository
 
-EXECUTABLES=gl0 coordrd prd genrd onesrd genrd2 genrd3 line lin2 lmrd
+EXECUTABLES=gl0 coordrd prd genrd onesrd genrd2 genrd3 line lin2 lmrd dot0 kmrd
 
 gl0: gl0.c
 	${CC} ${CFLAGS} -o $@ $^
@@ -34,6 +34,9 @@ onesrd: onesrd.c
 
 dot0: dot0.c
 	${CC} ${CFLAGS} -o $@ $^ $(SPECLIBS)
+# read one arm of a Kaplan-Meier plot
+kmrd: kmrd.c
+	${CC} ${CFLAGS0} -O2 -o $@ $^ $(SPECLIBS) -lm
 line: line.c
 	${CC} ${CFLAGS} -o $@ $^ $(SPECLIB2)
 lin2: lin2.c
