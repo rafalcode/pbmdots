@@ -42,7 +42,11 @@ line: line.c
 lin2: lin2.c
 	${CC} ${CFLAGS} -o $@ $^ $(SPECLIB2)
 
-.PHONY: clean
+.PHONY: clean kmtest
+
+# try kmrd on simulated plots
+kmtest: kmrd
+	Rscript kmtest.R
 
 clean:
 	rm -f ${EXECUTABLES}

@@ -19,7 +19,9 @@ make clean         # removes all the compiled programs
 
 `matread.c`, `genread.c` and `onecoo.c` have no make target; `genread.c` includes a `genread.h` that is not in the repo.
 
-There is no test suite or linter. Check a change by running on `r7_22.pbm`: `genrd2` should give the 15 points in `r7pts.txt`.
+There is no linter. To check a change:
+- dot detectors: run on `r7_22.pbm`; `genrd2` should give the 15 points in `r7pts.txt`.
+- `kmrd`: `make kmtest` (a few seconds) simulates plots with known truth, scores the drops and marks found, and exits 1 if they fall below the limits in `kmtest.R`. `Rscript kmtest.R 3 ./kmrd somedir` uses fewer plots and keeps them for inspection. The simulated plots do not have dots, so also check `pancan_km.png` if available.
 
 ## Pipeline
 

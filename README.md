@@ -64,6 +64,8 @@ and the rows where that edge jumps to the right are the survival levels.
 
 On the one figure tried so far, the rebuilt patients give a hazard ratio of 0.55 (0.37-0.82), and the paper says 0.53 (0.35-0.82).
 
+`make kmtest` tries `kmrd` on simulated plots, where the right answer is known, and says how much of it was found.
+
 Limits:
 
 * each arm needs its own colour, the axes must be black with the ticks outside, survival goes from 0 to 1,
