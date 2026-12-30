@@ -256,6 +256,7 @@ void twos(unsigned char *oc, int m, int n, av_c *avc)
                 tcou++;
                 if(oc[(n-SZBX+1)*i+j-1]==0x0B) // 1011(B) before it, 2 appears twice in this one (otherwise it is unique) - do not count
                     continue;
+                condrea_avc(avc); // make room for the next point
                 if(oc[(n-SZBX+1)*(i-1)+j-1]==0x07) {
                     // 0111, we chose bottom left 1 so two directly below
                     avc->p[avc->vsz].x=j;
@@ -288,6 +289,7 @@ void twosr(unsigned char *oc, int m, int n, av_c *avc) // reverse the y coord so
                 tcou++;
                 if(oc[(n-SZBX+1)*i+j-1]==0x0B) // 1011(B) before it, 2 appears twice in this one (otherwise it is unique) - do not count
                     continue;
+                condrea_avc(avc); // make room for the next point
                 // watch the +1 and -1's these are due the zero indexing to one-indexing change.
                 if(oc[(n-SZBX+1)*(i-1)+j-1]==0x07) {
                     // 0111, we chose bottom left 1 so two directly below

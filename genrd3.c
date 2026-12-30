@@ -256,6 +256,7 @@ void twos(unsigned char *oc, int m, int n, av_c *avc)
                 tcou++;
                 if(oc[(n-SZBX+1)*i+j-1]==0x0B) // 1011(B) before it, 2 appears twice in this one (otherwise it is unique) - do not count
                     continue;
+                condrea_avc(avc); // make room for the next point
                 if(oc[(n-SZBX+1)*(i-1)+j-1]==0x07) {
                     // 0111, we chose bottom left 1 so two directly below
                     avc->p[avc->vsz].x=j;
@@ -288,6 +289,7 @@ void twosr(unsigned char *oc, int m, int n, av_c *avc) // reverse the y coord so
                 tcou++;
                 if(oc[(n-SZBX+1)*i+j-1]==0x0B) // 1011(B) before it, 2 appears twice in this one (otherwise it is unique) - do not count
                     continue;
+                condrea_avc(avc); // make room for the next point
                 // watch the +1 and -1's these are due the zero indexing to one-indexing change.
                 if(oc[(n-SZBX+1)*(i-1)+j-1]==0x07) {
                     // 0111, we chose bottom left 1 so two directly below
@@ -322,10 +324,11 @@ void twosr2(unsigned char *oc, int m, int n, av_c *avc) // this is for dealing w
                 tcou++;
                 // get the 2to8"
                 to8=0;
-                while(oc[(n-SZBX+1)*(i+(to8++))+j] != 8) ; // go down, and find the "8". there's nearly always an 8 som e rows under "2"
+                while((i+to8 < m-SZBX+1) && (oc[(n-SZBX+1)*(i+(to8++))+j] != 8)) ; // go down, and find the "8". there's nearly always an 8 som e rows under "2"
                 printf("to8=%i\n", to8); 
                 if(oc[(n-SZBX+1)*i+j-1]==0x0B) // 1011(B) before it, 2 appears twice in this one (otherwise it is unique) - do not count
                     continue;
+                condrea_avc(avc); // make room for the next point
                 // watch the +1 and -1's these are due the zero indexing to one-indexing change.
                 if(oc[(n-SZBX+1)*(i-1)+j-1]==0x07) {
                     // 0111, we chose bottom left 1 so two directly below
