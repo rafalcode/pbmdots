@@ -145,7 +145,7 @@ px_t *processinpf(char *fname, size_t *nr, size_t *nc)
     wa->quan=couw;
     px->sz=coum;
     wa->wln = realloc(wa->wln, wa->quan*sizeof(size_t)); /* normalize */
-    px = realloc(px, px->sz*sizeof(px_t)); /* normalize */
+    px = realloc(px, (coum>0? coum : 1)*sizeof(px_t)); /* normalize, but keep the first one even if no ones were found: it holds sz */
     wa->wpla= realloc(wa->wpla, wa->numl*sizeof(size_t));
 
     free_wseq(wa);
