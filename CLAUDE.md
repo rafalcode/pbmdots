@@ -56,12 +56,11 @@ Detected points can include spurious ones (axis or label remnants), which wreck 
 
 - `genrd2`/`genrd3` encode each 2x2 neighbourhood as a 4-bit hex code (top-left=8, top-right=4, bottom-left=2, bottom-right=1) in the array `oc`. Code `2` marks a blob's top-right corner, so each `2` yields one point, with special cases for neighbouring codes `7`, `B` and `E`. `prtoc()` prints the codes for debugging.
 - `genrd3` is the in-progress version for bigger dots: `twosr2()` measures the distance down from the `2` to the matching `8`, but only prints it (`to8=`) so far. Those lines pollute the CSV, so use `genrd2` for real output.
-- `BLANKBLOCKX`/`BLANKBLOCKY` blank a top-left rectangle (e.g. an "r=" label). They are compile-time values found by manual inspection per image, currently set for r3, with the r7 values commented out.
+- `BLANKBLOCKX`/`BLANKBLOCKY` blank a top-left rectangle (e.g. an "r=" label). They are compile-time values found by manual inspection per image, currently set for r3, with the r7 values commented out. The rectangle is clipped to the image, so an image no bigger than it is blanked entirely and gives no points.
 - `dot0` thresholds at 120 and drops wide flat boxes (`w > 30 && h <= 3`) as regression lines.
 
 ## Known problems
 
-- `postpromat()` in `genrd2`/`genrd3` does not clip the blanking rectangle, so an image smaller than `BLANKBLOCKX` x `BLANKBLOCKY` goes out of bounds.
 - `genrd2`/`genrd3` check the header (P1, dimensions, pixel count) and exit 1 with a message on stderr; the other PBM readers do not. `fixed*.pbm` are eye-readable dumps, not real PBMs, and are rejected.
 - The PBM parsers require `P1` on line 1 and `width height` on line 2. A `#` comment line makes `genrd2` exit with an error, despite the source comment saying comments are ignored.
 

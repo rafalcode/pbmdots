@@ -215,11 +215,11 @@ int *processinpf(char *fname, int *m, int *n)
     return mat;
 }
 
-void postpromat(int *mat, int n, int blx, int bly) /* manual inspection allows to blank out a big square: topleft */
+void postpromat(int *mat, int m, int n, int blx, int bly) /* manual inspection allows to blank out a big square: topleft */
 {
     int i, j;
-    for(i=0;i<bly;++i) 
-        for(j=0;j<blx;++j) 
+    for(i=0;i<bly && i<m;++i) // the image may be smaller than the block
+        for(j=0;j<blx && j<n;++j)
             mat[n*i+j]=0;
 }
 
@@ -395,7 +395,7 @@ int main(int argc, char *argv[])
     int i, j, m, n;
     int *mat=processinpf(argv[1], &m, &n);
 
-    postpromat(mat, n, BLANKBLOCKX, BLANKBLOCKY);
+    postpromat(mat, m, n, BLANKBLOCKX, BLANKBLOCKY);
     // plainprt(mat, m, n);
 
     unsigned char t;
