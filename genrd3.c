@@ -351,7 +351,7 @@ void twosr2(unsigned char *oc, int m, int n, av_c *avc) // this is for dealing w
                 // get the 2to8"
                 to8=0;
                 while((i+to8 < m-SZBX+1) && (oc[(n-SZBX+1)*(i+(to8++))+j] != 8)) ; // go down, and find the "8". there's nearly always an 8 som e rows under "2"
-                printf("to8=%i\n", to8); 
+                fprintf(stderr, "to8=%i\n", to8); 
                 if(oc[(n-SZBX+1)*i+j-1]==0x0B) // 1011(B) before it, 2 appears twice in this one (otherwise it is unique) - do not count
                     continue;
                 condrea_avc(avc); // make room for the next point
