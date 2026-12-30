@@ -4,3 +4,6 @@ coordrd
 onesrd
 genrd
 *.ones
+*.csv
+*.txt
+*.t

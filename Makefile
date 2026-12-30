@@ -2,17 +2,21 @@ CC=gcc
 CFLAGS0=-g -Wall
 CFLAGS=-g -Wall -std=c99
 DBGCFLAGS=-g -Wall -DDBG
-SPECLIBS=
+SPECLIBS=-lleptonica
+SPECLIB2=-lcairo -lm
 BZLIBS=-lbz2
 
 # looking for uov? chekc the juegoca repository
 
-EXECUTABLES=gl0 coordrd prd genrd onesrd genrd2 genrd3
+EXECUTABLES=gl0 coordrd prd genrd onesrd genrd2 genrd3 line lin2 lmrd
 
 gl0: gl0.c
 	${CC} ${CFLAGS} -o $@ $^
 prd: prd.c
 	${CC} ${CFLAGS} -o $@ $^
+lmrd: lmrd.c
+	${CC} ${CFLAGS0} -o $@ $^ ${SPECLIB2}
+
 # using my old matead program
 # read coords.
 coordrd: coordrd.c
@@ -27,6 +31,13 @@ genrd3: genrd3.c
 # get the coords of the ones.
 onesrd: onesrd.c
 	${CC} ${CFLAGS} -o $@ $^
+
+dot0: dot0.c
+	${CC} ${CFLAGS} -o $@ $^ $(SPECLIBS)
+line: line.c
+	${CC} ${CFLAGS} -o $@ $^ $(SPECLIB2)
+lin2: lin2.c
+	${CC} ${CFLAGS} -o $@ $^ $(SPECLIB2)
 
 .PHONY: clean
 
