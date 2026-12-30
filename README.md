@@ -7,8 +7,9 @@ using a threshold (50% is good).
 There is a strong graph-reverse-engineering spirit here. It comes about because many academic paper prodcues graphs
 often without the underlying data. So the aim is to recover the data behind the graph.
 
-this can be quite difficult when the points are not black and a bit too big. But a core ambition is also to reverse engineer
-kaplan meier graphs, very challenging as it is step changes we are required to reverse engineer.
+this can be quite difficult when the points are not black and a bit too big. A core ambition is also to reverse engineer
+kaplan meier graphs, very challenging as it is step changes we are required to reverse engineer. There is now a first
+version of this, see the Kaplan-Meier section below.
 
 # pixels to dot
 So a key problem is that what looks like a dot is usually more than one pixel. Well if it was 3, fine
@@ -35,3 +36,37 @@ to be more robust than my own effort. Note I make the decision
 to not correct for inverted y AND for zero indexing because this
 program's job is really identifying the locations of the points.
 So, the postporcessing R script should take care of that.
+
+# Kaplan-Meier curves
+Three programs, used one after the other:
+
+* `kmrd` (C, leptonica) reads one arm of the plot from the colour image, no pbm needed. It outputs the drops and the
+censoring dots, already in the units of the axes.
+* `kmipd.R` rebuilds the patients (time and status) from that, using the number of patients, the number of events
+and the at-risk table, which you type in from the figure.
+* `kmcmp.R` compares two arms: medians, survival at given times, hazard ratio and a plot. So you can check against the paper.
+
+The arguments of `kmrd` are the image, the value at the last tick of the x axis, and the colour of the arm:
+
+```
+make kmrd
+./kmrd plot.png 50 5276B5 > arm1.csv
+./kmrd plot.png 50 AE4B2B > arm2.csv
+Rscript kmipd.R arm1.csv 92 60 2 92,69,50,41,34,24,18,17,14,10,10,8,8,7,5,3,3,3,3,2,1,1,1,0 arm1_ipd.csv
+Rscript kmipd.R arm2.csv 62 44 2 62,39,23,10,6,6,4,4,4,2,2,2,2,1,1,0 arm2_ipd.csv
+Rscript kmcmp.R arm1_ipd.csv arm2_ipd.csv 6,12,18,24 kmcmp.png
+```
+
+For `kmipd.R` that's: input, patients, events, spacing of the at-risk table, its numbers, output.
+
+The idea is that the curve never goes up. So the rightmost pixel of the curve on each row gives the time of the next drop,
+and the rows where that edge jumps to the right are the survival levels.
+
+On the one figure tried so far, the rebuilt patients give a hazard ratio of 0.55 (0.37-0.82), and the paper says 0.53 (0.35-0.82).
+
+Limits:
+
+* each arm needs its own colour, the axes must be black with the ticks outside, survival goes from 0 to 1,
+time starts at 0, and there should be no gridlines.
+* censoring must be shown as dots. Tick marks are not handled.
+* several censored patients can be under the same dot. How they are shared out is a best fit, not a reading.
