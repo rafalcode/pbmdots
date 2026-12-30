@@ -56,7 +56,7 @@ int *processinpf(char *fname, int *m, int *n)
     wseq_t *wa=create_wseq_t(GBUF);
     size_t bwbuf=WBUF;
     char *bufword=calloc(bwbuf, sizeof(char)); /* this is the string we'll keep overwriting. */
-    size_t nc, nr;
+    size_t nc=0, nr=0; /* stay 0 if the header has no dimensions */
 
     int *mat=malloc(GBUF*sizeof(int));
 
@@ -67,6 +67,10 @@ int *processinpf(char *fname, int *m, int *n)
                 wa->wln[couw]=couc;
                 bufword[couc++]='\0';
                 bufword = realloc(bufword, couc*sizeof(char)); /* normalize */
+                if(couw==0 && (wa->numl!=0 || strcmp(bufword, "P1"))) {
+                    fprintf(stderr, "Error. %s does not start with P1. This program is only for reading P1 pbm files\n", fname);
+                    exit(EXIT_FAILURE);
+                }
                 if(wa->numl == TOPLINES-1) {
                     // beware couw has already counted hte first word, so it will be 1
                     if(couw==1)
@@ -125,6 +129,23 @@ int *processinpf(char *fname, int *m, int *n)
 
     } /* end of big for statement */
     fclose(fp);
+
+    /* header check: dimensions must be there and must agree with the number of pixels read */
+    if(nc==0 || nr==0) {
+        fprintf(stderr, "Error. %s has no valid \"width height\" on line 2.\n", fname);
+        exit(EXIT_FAILURE);
+    }
+    /* no newline at end of file: the last pixel is still waiting in bufword */
+    if(inword==1 && wa->numl>=TOPLINES) {
+        bufword[couc]='\0';
+        mat[coum++]=atoi(bufword);
+        couw++;
+    }
+    if(coum%nc != 0 || coum/nc != nr) {
+        fprintf(stderr, "Error. %s header says %zu x %zu, but %zu pixel values were read.\n", fname, nc, nr, coum);
+        exit(EXIT_FAILURE);
+    }
+
     free(bufword);
 
     /* normalization stage */

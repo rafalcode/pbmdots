@@ -61,7 +61,7 @@ Detected points can include spurious ones (axis or label remnants), which wreck 
 
 ## Known problems
 
-- `genrd2`/`genrd3` check the header (P1, dimensions, pixel count) and exit 1 with a message on stderr; the other PBM readers do not. `fixed*.pbm` are eye-readable dumps, not real PBMs, and are rejected.
+- All four PBM readers check the header (P1, dimensions, pixel count) and exit 1 with a message on stderr if it is wrong. `fixed*.pbm` are eye-readable dumps, not real PBMs, and are rejected.
 - The PBM parsers require `P1` on line 1 and `width height` on line 2, not counting comment-only lines. `#` comments are accepted anywhere by all four PBM readers (`genrd`, `genrd2`, `genrd3`, `onesrd`). (`prd` and `coordrd` read comma-separated numbers, not PBM.)
 
 ## Git

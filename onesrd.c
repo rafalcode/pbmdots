@@ -56,7 +56,7 @@ px_t *processinpf(char *fname, size_t *nr, size_t *nc)
     FILE *fp=fopen(fname,"r");
     int i;
     size_t couc /*count chars per line */, couw=0 /* count words */, oldcouw = 0;
-    size_t coum=0, couw2=0;
+    size_t coum=0 /* count ones */, npx=0 /* count pixels */;
     int c;
     boole inword=0;
     wseq_t *wa=create_wseq_t(GBUF);
@@ -66,6 +66,7 @@ px_t *processinpf(char *fname, size_t *nr, size_t *nc)
     px_t *px=malloc(GBUF*sizeof(px_t));
     px->sz=0;
     px->buf=GBUF;
+    *nc=*nr=0; /* stay 0 if the header has no dimensions */
 
     while( (c=fgetc(fp)) != EOF) {
         /*  take care of  */
@@ -74,6 +75,10 @@ px_t *processinpf(char *fname, size_t *nr, size_t *nc)
                 wa->wln[couw]=couc;
                 bufword[couc++]='\0';
                 bufword = realloc(bufword, couc*sizeof(char)); /* normalize */
+                if(couw==0 && (wa->numl!=0 || strcmp(bufword, "P1"))) {
+                    fprintf(stderr, "Error. %s does not start with P1. This program is only for reading P1 pbm files\n", fname);
+                    exit(EXIT_FAILURE);
+                }
                 if(wa->numl == TOPLINES-1) {
                     // beware couw has already counted hte first word, so it will be 1
                     if(couw==1)
@@ -81,19 +86,19 @@ px_t *processinpf(char *fname, size_t *nr, size_t *nc)
                     else if(couw==2)
                         *nr=atoi(bufword);
                 } else if(wa->numl>=TOPLINES) {
-                    if(atoi(bufword) ==1) {
+                    if(atoi(bufword) ==1 && *nc>0) { // no width is reported after the loop
                         if(coum == px->buf-1) {
                             px->buf += GBUF;
                             px=realloc(px, px->buf*sizeof(px_t));
                         }
-                        px[coum].x=(couw2-3)/(*nc);
-                        px[coum].y=(couw2-3)%(*nc);
+                        px[coum].x=npx/(*nc);
+                        px[coum].y=npx%(*nc);
                         coum++;
                     }
+                    npx++;
                 }
                 couc=0;
                 couw++;
-                couw2++;
             }
             if(c=='#') { /* comment: skip to the end of the line */
                 while( ((c=fgetc(fp)) != '\n') && (c != EOF) ) ;
@@ -139,6 +144,28 @@ px_t *processinpf(char *fname, size_t *nr, size_t *nc)
 
     } /* end of big for statement */
     fclose(fp);
+
+    /* header check: dimensions must be there and must agree with the number of pixels read */
+    if(*nc==0 || *nr==0) {
+        fprintf(stderr, "Error. %s has no valid \"width height\" on line 2.\n", fname);
+        exit(EXIT_FAILURE);
+    }
+    /* no newline at end of file: the last pixel is still waiting in bufword */
+    if(inword==1 && wa->numl>=TOPLINES) {
+        bufword[couc]='\0';
+        if(atoi(bufword) ==1) { // there is always one free slot in px
+            px[coum].x=npx/(*nc);
+            px[coum].y=npx%(*nc);
+            coum++;
+        }
+        npx++;
+        couw++;
+    }
+    if(npx%(*nc) != 0 || npx/(*nc) != *nr) {
+        fprintf(stderr, "Error. %s header says %zu x %zu, but %zu pixel values were read.\n", fname, *nc, *nr, npx);
+        exit(EXIT_FAILURE);
+    }
+
     free(bufword);
 
     /* normalization stage */
